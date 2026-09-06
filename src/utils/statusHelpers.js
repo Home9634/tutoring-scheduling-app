@@ -37,7 +37,14 @@ const STATUS_THEMES = {
     label: 'Pending (Makeup Booked)',
     classes: 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-900 font-semibold'
   },
-
+  Refunded: {
+    label: 'Refunded',
+    classes: 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-850 dark:text-emerald-300 border-emerald-250 dark:border-emerald-900 font-semibold'
+  },
+  Forfeited: {
+    label: 'Forfeited',
+    classes: 'bg-purple-100 dark:bg-purple-950/40 text-purple-800 dark:text-purple-300 border-purple-200 dark:border-purple-900 font-semibold'
+  }
 };
 
 /**

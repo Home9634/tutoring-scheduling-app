@@ -2,8 +2,9 @@
 import React from 'react';
 import { getClassComputedStatus, calculateExpiryDate } from '../utils/dateHelpers';
 import { getStatusColorClass, getStatusLabel } from '../utils/statusHelpers';
+import ClassCard from './ClassCard';
 
-export default function PendingClassesView({ classes, students, onScheduleMakeup, onDeleteClass }) {
+export default function PendingClassesView({ classes, students, onScheduleMakeup, onDeleteClass, onUpdateStatus }) {
   // 1. Find all classes that are currently Cancelled (Teacher or Parent)
   const cancelledClasses = classes.filter(
     c => c.status === 'Cancelled_Teacher' || c.status === 'Cancelled_Parent'
@@ -27,66 +28,90 @@ export default function PendingClassesView({ classes, students, onScheduleMakeup
     }
   });
 
+  const renderTeacherRow = (c) => {
+    if (c.status !== 'Cancelled_Teacher') return null;
+    return renderClassRow(c);
+  }
+
+  const renderParentRow = (c) => {
+    if (c.status !== 'Cancelled_Parent') return null;
+    return renderClassRow(c);
+  }
+
   const renderClassRow = (c) => {
-    const student = students.find(s => s.id === c.student_id);
     const computedStatus = getClassComputedStatus(c, classes);
-    const expiryDate = calculateExpiryDate(c.scheduled_at, c.status);
-    
-    // Calculate days remaining [1]
-    const daysLeft = Math.ceil((new Date(expiryDate) - new Date()) / (1000 * 60 * 60 * 24));
 
     return (
-      <div 
-        key={c.id} 
-        className="p-4 border border-gray-200 dark:border-slate-700 rounded-lg shadow-sm bg-white dark:bg-slate-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 transition"
-      >
-        <div>
-          <div className="flex items-center gap-2">
-            <h4 className="font-bold text-gray-800 dark:text-slate-100 text-base">
-              {student ? student.name : 'Unknown Student'}
-            </h4>
-            <span className={`px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${getStatusColorClass(computedStatus)}`}>
-              {getStatusLabel(computedStatus)}
-            </span>
-          </div>
-          
-          <p className="text-sm text-gray-600 dark:text-slate-400 mt-1">
-            Missed Class: <strong>{new Date(c.scheduled_at).toLocaleDateString('en-GB')}</strong> at {new Date(c.scheduled_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
-          </p>
+      <ClassCard
+        key={c.id}
+        c={c}
+        classes={classes}
+        students={students}
+        showDate={true}
+        actions={
+          <>
+            {!computedStatus.startsWith('Expired_') && (
+              <button
+                onClick={() => onScheduleMakeup(c)}
+                className="px-2.5 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded shadow-xs cursor-pointer"
+              >
+                🔄 Schedule
+              </button>
+            )}
 
-          {computedStatus.startsWith('Expired_') ? (
-            <p className="text-xs text-red-600 dark:text-red-400 font-semibold mt-2">
-              ⚠️ Expired on {new Date(expiryDate).toLocaleDateString('en-GB')}
-            </p>
-          ) : (
-            <p className="text-xs text-amber-600 dark:text-amber-400 font-semibold mt-2 animate-pulse">
-              ⏳ Deadline: {new Date(expiryDate).toLocaleDateString('en-GB')} ({daysLeft} days remaining)
-            </p>
-          )}
-        </div>
+            {(c.status === 'Cancelled_Teacher' || c.status === 'Cancelled_Parent') && (
+              <button
+                onClick={() => {
+                  if (confirm("Undo cancellation? This class will return to 'Scheduled' state.")) {
+                    onUpdateStatus(c.id, 'Scheduled');
+                  }
+                }}
+                className="px-3 py-1.5 bg-slate-500 hover:bg-slate-600 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs font-bold rounded shadow transition cursor-pointer"
+              >
+                ↩ Undo Cancel
+              </button>
+            )}
 
-        {/* Actions */}
-        <div className="flex gap-2">
-          {!computedStatus.startsWith('Expired_') && (
-            <button 
-              onClick={() => onScheduleMakeup(c)}
-              className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded shadow transition"
+            {/* Refund */}
+            {(computedStatus === 'Pending_Teacher' || computedStatus === 'Pending_Teacher_Scheduled' || computedStatus === 'Expired_Refund') && (
+              <button
+                onClick={() => {
+                  if (confirm("Mark this class as Refunded? This will resolve and clear the missed lesson.")) {
+                    onUpdateStatus(c.id, 'Refunded');
+                  }
+                }}
+                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded shadow transition flex items-center gap-1 cursor-pointer"
+              >
+                💵 Refund
+              </button>
+            )}
+
+            {/* Forfeit */}
+            {(computedStatus === 'Pending_Parent' || computedStatus === 'Pending_Parent_Scheduled' || computedStatus === 'Expired_Forfeited') && (
+              <button
+                onClick={() => {
+                  if (confirm("Mark this class as Forfeit? This will resolve and clear the missed lesson.")) {
+                    onUpdateStatus(c.id, 'Forfeited');
+                  }
+                }}
+                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded shadow transition flex items-center gap-1 cursor-pointer"
+              >
+                🏳️ Forfeit
+              </button>
+            )}
+            <button
+              onClick={() => {
+                if (confirm("Are you sure you want to permanently delete this class from the schedule?")) {
+                  onDeleteClass(c.id);
+                }
+              }}
+              className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded shadow transition cursor-pointer"
             >
-              🔄 Schedule Makeup
+              🗑️ Delete
             </button>
-          )}
-          <button 
-            onClick={() => {
-              if (confirm("Permanently delete this missed class record? This cannot be undone.")) {
-                onDeleteClass(c.id);
-              }
-            }}
-            className="px-3 py-2 bg-red-100 hover:bg-red-200 text-red-700 text-xs font-bold rounded transition dark:bg-red-950/40 dark:text-red-400 dark:hover:bg-red-900/30"
-          >
-            🗑️ Delete
-          </button>
-        </div>
-      </div>
+          </>
+        }
+      />
     );
   };
 
@@ -100,12 +125,23 @@ export default function PendingClassesView({ classes, students, onScheduleMakeup
             {activePending.length}
           </span>
         </h2>
-        
+
         <div className="space-y-3">
-          {activePending.map(renderClassRow)}
+          {activePending.some(c => c.status === 'Cancelled_Teacher') && (
+            <h3 className="text-sm font-semibold text-gray-600 dark:text-slate-400">
+              Cancelled by Teacher
+            </h3>
+          )}
+          {activePending.map(renderTeacherRow)}
+          {activePending.some(c => c.status === 'Cancelled_Parent') && (
+            <h3 className="text-sm font-semibold text-gray-600 dark:text-slate-400">
+              Cancelled by Parent
+            </h3>
+          )}
+          {activePending.map(renderParentRow)}
           {activePending.length === 0 && (
             <div className="text-center py-8 border-2 border-dashed border-gray-300 dark:border-slate-700 text-gray-500 rounded-lg text-sm bg-white dark:bg-slate-800/40">
-              🎉 Awesome! No cancelled classes are waiting to be rescheduled.
+              No cancelled classes are waiting to be rescheduled.
             </div>
           )}
         </div>
@@ -119,7 +155,7 @@ export default function PendingClassesView({ classes, students, onScheduleMakeup
             {expiredPending.length}
           </span>
         </h2>
-        
+
         <div className="space-y-3">
           {expiredPending.map(renderClassRow)}
           {expiredPending.length === 0 && (

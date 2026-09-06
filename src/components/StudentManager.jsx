@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { dbService } from '../db/dbService';
 import { getClassComputedStatus } from '../utils/dateHelpers';
 import { getStatusColorClass, getStatusLabel } from '../utils/statusHelpers';
+import ClassCard from './ClassCard';
 
 export default function StudentManager({ students, classes, onRefresh }) {
   const [selectedStudent, setSelectedStudent] = useState(null);
@@ -182,33 +183,50 @@ export default function StudentManager({ students, classes, onRefresh }) {
             <div className="bg-white dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700 shadow-sm overflow-hidden">
               <div className="px-5 py-4 bg-gray-50 dark:bg-slate-700 border-b border-gray-200 dark:border-slate-600">
                 <h3 className="text-base font-bold text-gray-800 dark:text-slate-100">Class Log & History</h3>
+                <p className="text-xs text-gray-500 dark:text-slate-400">Monthly breakdown for student report</p>
               </div>
-              <div className="divide-y divide-gray-100 max-h-[300px] overflow-y-auto">
-                {classes
-                  .filter(c => c.student_id === selectedStudent.id)
-                  .sort((a, b) => new Date(b.scheduled_at) - new Date(a.scheduled_at))
-                  .map(c => {
-                    const computedStatus = getClassComputedStatus(c, classes);
-                    const isMakeup = c.linked_to_missed_class_id !== null;
-                    return (
-                      <div key={c.id} className="p-4 flex justify-between items-center text-sm">
-                        <div>
-                          <span className="font-semibold block text-gray-800 dark:text-slate-200">
-                            {new Date(c.scheduled_at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} at {new Date(c.scheduled_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
-                          </span>
-                          {isMakeup && (
-                            <span className="text-[10px] text-purple-600 font-semibold block mt-0.5">🔄 Makeup Lesson</span>
-                          )}
-                        </div>
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${getStatusColorClass(computedStatus)}`}>
-                          {getStatusLabel(computedStatus)}
-                        </span>
+              <div className="p-4 space-y-6 max-h-[600px] overflow-y-auto">
+                {(() => {
+                  const studentClasses = classes
+                    .filter(c => c.student_id === selectedStudent.id)
+                    .sort((a, b) => new Date(b.scheduled_at) - new Date(a.scheduled_at));
+
+                  if (studentClasses.length === 0) {
+                    return <p className="text-center text-gray-500 py-6 text-sm">No class logs available for this student.</p>;
+                  }
+
+                  // Group by Year/Month
+                  const grouped = {};
+                  studentClasses.forEach(c => {
+                    const date = new Date(c.scheduled_at);
+                    const monthHeader = date.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+                    if (!grouped[monthHeader]) {
+                      grouped[monthHeader] = [];
+                    }
+                    grouped[monthHeader].push(c);
+                  });
+
+                  return Object.keys(grouped).map(monthHeader => (
+                    <div key={monthHeader} className="space-y-3">
+                      <h4 className="text-xs font-bold text-gray-400 dark:text-slate-500 uppercase tracking-wider border-b border-gray-100 dark:border-slate-700 pb-1">
+                        {monthHeader}
+                      </h4>
+                      <div className="space-y-2.5">
+                        {grouped[monthHeader].map(c => (
+                          <ClassCard
+                            key={c.id}
+                            c={c}
+                            classes={classes}
+                            students={students}
+                            hideStudent={true}
+                            showDate={true}
+                            actions={null} /* No buttons: perfectly clean for screenshots */
+                          />
+                        ))}
                       </div>
-                    );
-                  })}
-                {classes.filter(c => c.student_id === selectedStudent.id).length === 0 && (
-                  <p className="text-center text-gray-500 py-6 text-sm">No class logs available for this student.</p>
-                )}
+                    </div>
+                  ));
+                })()}
               </div>
             </div>
           </div>

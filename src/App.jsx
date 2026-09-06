@@ -53,8 +53,23 @@ export default function App() {
   };
 
   const handleUpdateStatus = (classId, newStatus) => {
-    const targetClass = classes.find(c => c.id === classId);
+   const targetClass = classes.find(c => c.id === classId);
     if (!targetClass) return;
+
+    // Check if we are undoing a cancellation (going from Cancelled -> Scheduled)
+    const isUndoingCancellation = 
+      newStatus === 'Scheduled' && 
+      (targetClass.status === 'Cancelled_Teacher' || targetClass.status === 'Cancelled_Parent');
+
+    if (isUndoingCancellation) {
+      // Find any makeup classes linked to this cancelled class
+      const associatedMakeups = classes.filter(c => c.linked_to_missed_class_id === classId);
+      
+      // Permanently remove them from local storage
+      associatedMakeups.forEach(makeup => {
+        dbService.deleteClass(makeup.id);
+      });
+    }
 
     const updatedClass = { ...targetClass, status: newStatus };
     dbService.saveClass(updatedClass);
@@ -261,6 +276,7 @@ export default function App() {
             students={students}
             onScheduleMakeup={handleInitiateMakeup}
             onDeleteClass={handleDeleteClass}
+            onUpdateStatus={handleUpdateStatus}
           />
         ) : (
           <StudentManager 

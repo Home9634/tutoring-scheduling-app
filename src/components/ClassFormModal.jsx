@@ -11,6 +11,7 @@ export default function ClassFormModal({ isOpen, onClose, parentClass, existingM
   const [studentId, setStudentId] = useState('');
 
   const activeStudents = students.filter(s => s.status === 'active');
+  const [remarks, setRemarks] = useState('');
 
   // Parses YYYY-MM-DDTHH:MM into date, hours, minutes and AM/PM
   const parseDateTime = (dateTimeStr) => {
@@ -30,13 +31,15 @@ export default function ClassFormModal({ isOpen, onClose, parentClass, existingM
     }
   };
 
-  useEffect(() => {
+ useEffect(() => {
     if (isOpen) {
       if (editingClass) {
         setStudentId(editingClass.student_id);
         parseDateTime(editingClass.scheduled_at);
+        setRemarks(editingClass.remarks || ''); 
       } else if (parentClass) {
         setStudentId(parentClass.student_id);
+        setRemarks(''); 
         if (existingMakeupClass) {
           parseDateTime(existingMakeupClass.scheduled_at);
         } else {
@@ -51,6 +54,7 @@ export default function ClassFormModal({ isOpen, onClose, parentClass, existingM
         setHour('4');
         setMinute('00');
         setPeriod('PM');
+        setRemarks(''); 
       }
     }
   }, [parentClass, existingMakeupClass, editingClass, isOpen, selectedDate]);
@@ -83,19 +87,22 @@ export default function ClassFormModal({ isOpen, onClose, parentClass, existingM
     const mmStr = String(minute).padStart(2, '0');
     const scheduledAt = `${dateOnly}T${hhStr}:${mmStr}:00`;
 
+    const savedRemarks = remarks.trim() || null;
+
     if (isEditMode) {
-      const updatedClass = { ...editingClass, student_id: studentId, scheduled_at: scheduledAt };
+      const updatedClass = { ...editingClass, student_id: studentId, scheduled_at: scheduledAt, remarks: savedRemarks };
       dbService.saveClass(updatedClass);
     } else if (isMakeupMode) {
       if (existingMakeupClass) {
-        const updatedMakeup = { ...existingMakeupClass, scheduled_at: scheduledAt };
+        const updatedMakeup = { ...existingMakeupClass, scheduled_at: scheduledAt, remarks: savedRemarks };
         dbService.saveClass(updatedMakeup);
       } else {
         const newMakeup = {
           student_id: studentId,
           scheduled_at: scheduledAt,
           status: 'Scheduled',
-          linked_to_missed_class_id: parentClass.id
+          linked_to_missed_class_id: parentClass.id,
+          remarks: savedRemarks
         };
         dbService.saveClass(newMakeup);
       }
@@ -104,7 +111,8 @@ export default function ClassFormModal({ isOpen, onClose, parentClass, existingM
         student_id: studentId,
         scheduled_at: scheduledAt,
         status: 'Scheduled',
-        linked_to_missed_class_id: null
+        linked_to_missed_class_id: null,
+        remarks: savedRemarks
       };
       dbService.saveClass(newCustomClass);
     }
@@ -192,8 +200,8 @@ export default function ClassFormModal({ isOpen, onClose, parentClass, existingM
                     type="button"
                     onClick={() => setHour(h)}
                     className={`py-1 rounded text-xs font-semibold border transition ${hour === h
-                        ? 'bg-indigo-600 text-white border-indigo-600 shadow'
-                        : 'bg-gray-50 dark:bg-slate-700 text-gray-700 dark:text-slate-200 hover:bg-gray-100 border-gray-200 dark:border-slate-600 dark:hover:bg-slate-600  cursor-pointer'
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow'
+                      : 'bg-gray-50 dark:bg-slate-700 text-gray-700 dark:text-slate-200 hover:bg-gray-100 border-gray-200 dark:border-slate-600 dark:hover:bg-slate-600  cursor-pointer'
                       }`}
                   >
                     {h}
@@ -214,8 +222,8 @@ export default function ClassFormModal({ isOpen, onClose, parentClass, existingM
                       type="button"
                       onClick={() => setMinute(m)}
                       className={`py-1 rounded text-xs font-semibold border transition ${minute === m
-                          ? 'bg-indigo-600 text-white border-indigo-600 shadow'
-                          : 'bg-gray-50 dark:bg-slate-700 text-gray-700 dark:text-slate-200 hover:bg-gray-100 border-gray-200 dark:border-slate-600 dark:hover:bg-slate-600  cursor-pointer'
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow'
+                        : 'bg-gray-50 dark:bg-slate-700 text-gray-700 dark:text-slate-200 hover:bg-gray-100 border-gray-200 dark:border-slate-600 dark:hover:bg-slate-600  cursor-pointer'
                         }`}
                     >
                       {m}
@@ -234,8 +242,8 @@ export default function ClassFormModal({ isOpen, onClose, parentClass, existingM
                       type="button"
                       onClick={() => setPeriod(p)}
                       className={`py-1.5 rounded text-xs font-bold border transition ${period === p
-                          ? 'bg-indigo-600 text-white border-indigo-600 shadow'
-                          : 'bg-gray-50 dark:bg-slate-700 text-gray-700 dark:text-slate-200 hover:bg-gray-100 border-gray-200 dark:border-slate-600 dark:hover:bg-slate-600 cursor-pointer'
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow'
+                        : 'bg-gray-50 dark:bg-slate-700 text-gray-700 dark:text-slate-200 hover:bg-gray-100 border-gray-200 dark:border-slate-600 dark:hover:bg-slate-600 cursor-pointer'
                         }`}
                     >
                       {p}

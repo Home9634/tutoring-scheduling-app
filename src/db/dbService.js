@@ -7,12 +7,41 @@ const STORAGE_KEY = 'tuition_tracker_db';
 function readDB() {
   const data = localStorage.getItem(STORAGE_KEY);
   if (!data) {
-    // Seed with our default mock data instead of empty arrays
     localStorage.setItem(STORAGE_KEY, JSON.stringify(SEED_DATA));
     return SEED_DATA;
   }
   try {
-    return JSON.parse(data);
+    const db = JSON.parse(data);
+    let modified = false;
+
+    // --- SELF-HEALING ENGINE ---
+    // Scan for and remove any "orphaned" makeup classes
+    const cleanedClasses = db.classes.filter(c => {
+      // If it's a regular class, it is valid
+      if (c.linked_to_missed_class_id === null) return true;
+
+      // Find the parent cancelled class it points to
+      const parentClass = db.classes.find(p => p.id === c.linked_to_missed_class_id);
+
+      // A makeup class is ONLY valid if its parent exists AND is still in a cancelled state
+      const isParentStillCancelled = parentClass && 
+        (parentClass.status === 'Cancelled_Teacher' || parentClass.status === 'Cancelled_Parent');
+
+      if (!isParentStillCancelled) {
+        modified = true; // Flag that we cleaned up an orphan
+        return false; // Exclude this orphaned class
+      }
+      return true;
+    });
+
+    // If we removed orphans, save the cleaned database back to localStorage silently
+    if (modified) {
+      db.classes = cleanedClasses;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      console.log('Database Self-Healed: Removed orphaned makeup classes.');
+    }
+
+    return db;
   } catch (e) {
     console.error('Failed to parse database, resetting...', e);
     return SEED_DATA;

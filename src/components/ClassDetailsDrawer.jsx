@@ -2,6 +2,7 @@
 import React from 'react';
 import { getClassComputedStatus, calculateExpiryDate } from '../utils/dateHelpers';
 import { getStatusColorClass, getStatusLabel } from '../utils/statusHelpers';
+import ClassCard from './ClassCard';
 
 export default function ClassDetailsDrawer({
   selectedDate,
@@ -59,171 +60,146 @@ export default function ClassDetailsDrawer({
         ) : (
           <div className="space-y-4 max-w-4xl mx-auto">
             {todaysClasses.map(c => {
-              const student = students.find(s => s.id === c.student_id);
               const computedStatus = getClassComputedStatus(c, classes);
               const isMakeup = c.linked_to_missed_class_id !== null;
-
               const originalClass = isMakeup ? classes.find(o => o.id === c.linked_to_missed_class_id) : null;
-              const hasExpiry = computedStatus.startsWith('Pending_') || computedStatus.startsWith('Expired_');
-              const expiryDate = hasExpiry ? calculateExpiryDate(c.scheduled_at, c.status) : null;
-
-              const hasMakeup = classes.some(mc => mc.linked_to_missed_class_id === c.id && mc.status === 'Scheduled');
-              const makeupClass = hasMakeup ? classes.find(mc => mc.linked_to_missed_class_id === c.id && mc.status === 'Scheduled') : null;
 
               return (
-                <div
+                <ClassCard
                   key={c.id}
-                  className="p-4 border border-gray-200 dark:border-slate-700 rounded-lg shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center bg-gray-50 dark:bg-slate-800 gap-4"
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-base font-bold text-gray-800 dark:text-slate-100">
-                        {student ? student.name : 'Unknown Student'}
-                      </span>
-                      {isMakeup && (
-                        <span className="bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300 text-[10px] font-bold px-2 py-0.5 rounded border border-purple-200 dark:border-purple-900">
-                          🔄 Makeup Class
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="text-sm text-gray-600 dark:text-slate-400 mt-1">
-                      Time: {new Date(c.scheduled_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
-                    </div>
-
-                    {/* Meta Status */}
-                    <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                      <span className="font-semibold text-gray-500 dark:text-slate-400">Status: </span>
-                      <span className={`px-2 py-0.5 rounded font-bold uppercase tracking-wider text-[10px] border ${getStatusColorClass(computedStatus)}`}>
-                        {getStatusLabel(computedStatus)}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-row gap-2 items-center">
-                      {hasExpiry && expiryDate && (
-                        <p className={`text-sm font-semibold ${computedStatus.startsWith('Expired') ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400'}`}>
-                          {computedStatus.startsWith('Expired') ? 'Deadline Expired on:' : 'Deadline to makeup:'} {expiryDate.toLocaleDateString('en-GB')}
-                        </p>
-                      )}
-                      <span class="">
-                        |
-                      </span>
-                      {hasMakeup && (
-                        <p className="text-sm font-semibold text-green-600 dark:text-green-400">
-                          Makeup class scheduled for {new Date(makeupClass.scheduled_at).toLocaleDateString('en-GB')}
-                        </p>
-                      )}
-                    </div>
-
-
-                    {originalClass && (
-                      <p className="text-xs text-purple-600 dark:text-purple-400 font-medium mt-1">
-                        ↳ Linked to missed class from {new Date(originalClass.scheduled_at).toLocaleDateString('en-GB')}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Dynamic Action Buttons */}
-                  <div className="flex flex-wrap gap-2">
-                    {/* Done Action */}
-                    {c.status === 'Scheduled' && (
-                      <>
+                  c={c}
+                  classes={classes}
+                  students={students}
+                  showDate={false}
+                  actions={
+                    <>
+                      {/* Done */}
+                      {c.status === 'Scheduled' && (
                         <button
                           onClick={() => onUpdateStatus(c.id, 'Completed')}
-                          className="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded shadow transition"
+                          className="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded shadow transition cursor-pointer"
                         >
                           ✓ Done
                         </button>
-                        {/* Edit Button for any Scheduled class */}
-                      </>
-                    )}
+                      )}
 
-                    {/* Action routes for Normal classes */}
-                    {!isMakeup && c.status === 'Scheduled' && (
-                      <>
+                      {/* Regular class cancels & edit */}
+                      {!isMakeup && c.status === 'Scheduled' && (
+                        <>
+                          <button
+                            onClick={() => onUpdateStatus(c.id, 'Cancelled_Teacher')}
+                            className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded shadow transition cursor-pointer"
+                          >
+                            ✕ Teacher Cancel
+                          </button>
+                          <button
+                            onClick={() => onUpdateStatus(c.id, 'Cancelled_Parent')}
+                            className="px-3 py-1.5 bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-bold rounded shadow transition cursor-pointer"
+                          >
+                            ✕ Parent Cancel
+                          </button>
+                          <button
+                            onClick={() => onEditClass(c)}
+                            className="px-3 py-1.5 bg-slate-200 dark:bg-slate-700 hover:bg-gray-300 dark:hover:bg-slate-600 text-gray-800 dark:text-slate-100 text-xs font-bold rounded shadow transition cursor-pointer"
+                          >
+                            ✏️ Edit
+                          </button>
+                        </>
+                      )}
+
+                      {/* Undo Cancel */}
+                      {(c.status === 'Cancelled_Teacher' || c.status === 'Cancelled_Parent') && (
                         <button
-                          onClick={() => onUpdateStatus(c.id, 'Cancelled_Teacher')}
-                          className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded shadow transition cursor-pointer"
+                          onClick={() => {
+                            if (confirm("Undo cancellation? This class will return to 'Scheduled' state.")) {
+                              onUpdateStatus(c.id, 'Scheduled');
+                            }
+                          }}
+                          className="px-3 py-1.5 bg-slate-500 hover:bg-slate-600 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs font-bold rounded shadow transition cursor-pointer"
                         >
-                          ✕ Teacher Cancel
+                          ↩ Undo Cancel
                         </button>
+                      )}
+
+                      {/* Undo Done */}
+                      {c.status === 'Completed' && (
                         <button
-                          onClick={() => onUpdateStatus(c.id, 'Cancelled_Parent')}
-                          className="px-3 py-1.5 bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-bold rounded shadow transition cursor-pointer"
+                          onClick={() => {
+                            if (confirm("Revert this class back to 'Scheduled'?")) {
+                              onUpdateStatus(c.id, 'Scheduled');
+                            }
+                          }}
+                          className="px-3 py-1.5 bg-slate-500 hover:bg-slate-600 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs font-bold rounded shadow transition cursor-pointer"
                         >
-                          ✕ Parent Cancel
+                          ↩ Undo Done
                         </button>
-                        <button
-                          onClick={() => onEditClass(c)}
-                          className="px-3 py-1.5 bg-slate-200 dark:bg-slate-700 hover:bg-gray-300 dark:hover:bg-slate-600 text-gray-800 dark:text-slate-100 text-xs font-bold rounded shadow transition cursor-pointer"
-                        >
-                          ✏️ Edit
-                        </button>
-                      </>
-                    )}
+                      )}
 
-                    {(c.status === 'Cancelled_Teacher' || c.status === 'Cancelled_Parent') && (
-                      <button
-                        onClick={() => {
-                          if (confirm("Undo cancellation? This class will return to 'Scheduled' state.")) {
-                            onUpdateStatus(c.id, 'Scheduled');
-                          }
-                        }}
-                        className="px-3 py-1.5 bg-slate-500 hover:bg-slate-600 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs font-bold rounded shadow transition cursor-pointer"
-                      >
-                        ↩ Undo Cancel
-                      </button>
-                    )}
-
-                    {c.status === 'Completed' && (
-                      <button
-                        onClick={() => {
-                          if (confirm("Revert this class back to 'Scheduled'?")) {
-                            onUpdateStatus(c.id, 'Scheduled');
-                          }
-                        }}
-                        className="px-3 py-1.5 bg-slate-500 hover:bg-slate-600 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs font-bold rounded shadow transition cursor-pointer"
-                      >
-                        ↩ Undo Done
-                      </button>
-                    )}
-
-                    {/* Action routes for Makeup classes (Only Delete/Reschedule) */}
-                    {isMakeup && c.status === 'Scheduled' && (
-                      <>
+                      {/* Makeup reschedule */}
+                      {isMakeup && c.status === 'Scheduled' && (
                         <button
                           onClick={() => onScheduleMakeup(originalClass)}
                           className="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded shadow transition cursor-pointer"
                         >
                           ✏️ Reschedule
                         </button>
-                      </>
-                    )}
+                      )}
 
-                    {!isMakeup && (c.status === 'Scheduled' || c.status === 'Completed') && (
-                      <button
-                        onClick={() => {
-                          if (confirm("Are you sure you want to permanently delete this class from the schedule?")) {
-                            onDeleteClass(c.id);
-                          }
-                        }}
-                        className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded shadow transition cursor-pointer"
-                      >
-                        🗑️ Delete
-                      </button>
-                    )}
+                      {/* Schedule Makeup */}
+                      {(computedStatus.startsWith('Pending_Teacher') || computedStatus.startsWith('Pending_Parent')) && (
+                        <button
+                          onClick={() => onScheduleMakeup(c)}
+                          className="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded shadow transition cursor-pointer"
+                        >
+                          🔄 Schedule Makeup
+                        </button>
+                      )}
 
-                    {/* Open / Modify Makeup Class on parent canceled class */}
-                    {(computedStatus.startsWith('Pending_Teacher') || computedStatus.startsWith('Pending_Parent')) && (
-                      <button
-                        onClick={() => onScheduleMakeup(c)}
-                        className="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded shadow transition cursor-pointer"
-                      >
-                        🔄 Schedule Makeup
-                      </button>
-                    )}
-                  </div>
-                </div>
+                      {/* Refund */}
+                      {(computedStatus === 'Pending_Teacher' || computedStatus === 'Pending_Teacher_Scheduled' || computedStatus === 'Expired_Refund') && (
+                        <button
+                          onClick={() => {
+                            if (confirm("Mark this class as Refunded? This will resolve and clear the missed lesson.")) {
+                              onUpdateStatus(c.id, 'Refunded');
+                            }
+                          }}
+                          className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded shadow transition flex items-center gap-1 cursor-pointer"
+                        >
+                          💵 Refund
+                        </button>
+                      )}
+
+                      {/* Forfeit */}
+                      {(computedStatus === 'Pending_Parent' || computedStatus === 'Pending_Parent_Scheduled' || computedStatus === 'Expired_Forfeited') && (
+                        <button
+                          onClick={() => {
+                            if (confirm("Mark this class as Forfeit? This will resolve and clear the missed lesson.")) {
+                              onUpdateStatus(c.id, 'Forfeited');
+                            }
+                          }}
+                          className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded shadow transition flex items-center gap-1 cursor-pointer"
+                        >
+                          🏳️ Forfeit
+                        </button>
+                      )}
+
+                      {/* Delete */}
+                      {!isMakeup && (c.status === 'Scheduled' || c.status === 'Completed') && (
+                        <button
+                          onClick={() => {
+                            if (confirm("Are you sure you want to permanently delete this class from the schedule?")) {
+                              onDeleteClass(c.id);
+                            }
+                          }}
+                          className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded shadow transition cursor-pointer"
+                        >
+                          🗑️ Delete
+                        </button>
+                      )}
+
+                    </>
+                  }
+                />
               );
             })}
           </div>

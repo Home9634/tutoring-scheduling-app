@@ -86,7 +86,7 @@ export function formatReadableDateTime(isoString) {
  * @returns {string} 'Completed' | 'Scheduled' | 'Replaced' | 'Pending_Teacher' | 'Pending_Parent' | 'Expired_Refund' | 'Expired_Forfeited'
  */
 export function getClassComputedStatus(classObj, allClasses) {
-  if (classObj.status === 'Completed' || classObj.status === 'Scheduled') {
+  if (classObj.status === 'Completed' || classObj.status === 'Scheduled' || classObj.status === 'Refunded' || classObj.status === 'Forfeited') {
     return classObj.status;
   }
 
