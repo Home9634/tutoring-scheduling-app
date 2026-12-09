@@ -280,7 +280,7 @@ export default function App() {
           />
         ) : (
           <StudentManager 
-            students={students} 
+            studentsTemp={students} 
             classes={classes} 
             onRefresh={refreshData}
           />

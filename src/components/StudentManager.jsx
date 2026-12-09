@@ -1,12 +1,18 @@
 // src/components/StudentManager.jsx
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { dbService } from '../db/dbService';
 import { getClassComputedStatus } from '../utils/dateHelpers';
 import { getStatusColorClass, getStatusLabel } from '../utils/statusHelpers';
 import ClassCard from './ClassCard';
+import StudentDetailsModal from './StudentDetailsModal';
 
-export default function StudentManager({ students, classes, onRefresh }) {
+export default function StudentManager({ studentsTemp, classes, onRefresh }) {
   const [selectedStudent, setSelectedStudent] = useState(null);
+  const [isEditingStudent, setIsEditingStudent] = useState(false);
+
+  // Search States
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
 
   // New Student Form States
   const [newStudentName, setNewStudentName] = useState('');
@@ -18,6 +24,19 @@ export default function StudentManager({ students, classes, onRefresh }) {
 
   const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchQuery.trim().toLowerCase());
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const students = [...studentsTemp].sort((a, b) => a.name.localeCompare(b.name));
+  const filteredStudents = students.filter((s) =>
+    s.name.toLowerCase().includes(debouncedQuery)
+  );
+
   const handleAddStudent = (e) => {
     e.preventDefault();
     if (!newStudentName.trim()) return;
@@ -25,6 +44,21 @@ export default function StudentManager({ students, classes, onRefresh }) {
     dbService.saveStudent({ name: newStudentName, status: 'active' });
     setNewStudentName('');
     onRefresh();
+  };
+
+  const handleEditStudent = (student) => {
+    dbService.editStudent(student);
+    onRefresh();
+    setIsEditingStudent(false);
+    setSelectedStudent(student); // Update the selected student with the edited details
+  };
+
+  const handleDeleteStudent = (student) => {
+    if (window.confirm(`Are you SURE you want to delete ${student.name}? This action cannot be undone.`)) {
+      dbService.deleteStudent(student.id);
+      onRefresh();
+      setSelectedStudent(null);
+    }
   };
 
   const handleAddSchedule = (e) => {
@@ -56,7 +90,15 @@ export default function StudentManager({ students, classes, onRefresh }) {
     }
   };
 
-  return (
+  return (<>
+    <StudentDetailsModal
+      isOpen={isEditingStudent}
+      student={selectedStudent}
+      onClose={() => setIsEditingStudent(false)}
+      onEdit={handleEditStudent}
+      onDelete={handleDeleteStudent}
+    />
+
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
       {/* List of Students & Quick Add */}
       <div className="lg:col-span-1 space-y-6">
@@ -78,11 +120,19 @@ export default function StudentManager({ students, classes, onRefresh }) {
         </div>
 
         <div className="bg-white dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700 shadow-sm overflow-hidden">
-          <div className="px-5 py-4 bg-gray-50 dark:bg-slate-700 border-b border-gray-200 dark:border-slate-600">
+          <div className="px-5 py-4 bg-gray-50 dark:bg-slate-700 border-b border-gray-200 dark:border-slate-600 space-y-3">
             <h3 className="text-base font-bold text-gray-800 dark:text-slate-100">Students Directory</h3>
+            <input
+              type="search"
+              placeholder="Search students..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Search students"
+              className="w-full text-base sm:text-sm border-gray-300 rounded p-2.5 sm:p-2 border bg-white dark:bg-slate-800 dark:border-slate-600 dark:text-slate-200"
+            />
           </div>
-          <div className="divide-y divide-gray-100 max-h-[400px] overflow-y-auto">
-            {students.map(s => (
+          <div className="divide-y divide-gray-100 dark:divide-slate-700 max-h-[400px] overflow-y-auto">
+            {filteredStudents.map(s => (
               <div
                 key={s.id}
                 onClick={() => setSelectedStudent(s)}
@@ -105,6 +155,11 @@ export default function StudentManager({ students, classes, onRefresh }) {
                 </button>
               </div>
             ))}
+            {filteredStudents.length === 0 && (
+              <p className="p-4 text-center text-sm text-gray-500 dark:text-slate-400">
+                No students found.
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -115,7 +170,14 @@ export default function StudentManager({ students, classes, onRefresh }) {
           <div className="space-y-6">
             {/* Student Bio & Schedules */}
             <div className="bg-white dark:bg-slate-800 p-6 rounded-lg border border-gray-200 dark:border-slate-700 shadow-sm">
-              <h2 className="text-xl font-bold text-gray-800 dark:text-slate-100">{selectedStudent.name}'s Profile</h2>
+              <div className="flex justify-between">
+                <div>
+                  <h2 className="text-xl font-bold text-gray-800 dark:text-slate-100">{selectedStudent.name}'s Profile</h2>
+                </div>
+                <div className="flex gap-3">
+                  <button className="px-3 py-1.5 bg-slate-200 dark:bg-slate-700 hover:bg-gray-300 dark:hover:bg-slate-600 text-gray-800 dark:text-slate-100 text-sm font-bold rounded shadow transition cursor-pointer" onClick={() => setIsEditingStudent(true)}>Edit</button>
+                </div>
+              </div>
 
               <div className="mt-6 border-t border-gray-100 pt-4">
                 <h3 className="text-sm font-bold text-gray-800 dark:text-slate-100 mb-2">Weekly Recurring Schedules</h3>
@@ -237,5 +299,6 @@ export default function StudentManager({ students, classes, onRefresh }) {
         )}
       </div>
     </div>
+  </>
   );
 }

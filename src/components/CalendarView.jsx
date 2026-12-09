@@ -98,6 +98,10 @@ export default function CalendarView({ classes, students, onSelectDate }) {
                   const computedStatus = getClassComputedStatus(c, classes);
                   const isMakeup = c.linked_to_missed_class_id !== null;
 
+                  if (!student) {
+                    return
+                  }
+
                   console.log(computedStatus, c.status, c.scheduled_at);
                   return (
                     <div

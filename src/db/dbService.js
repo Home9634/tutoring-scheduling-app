@@ -56,7 +56,7 @@ function writeDB(data) {
 export const dbService = {
   // --- STUDENTS ---
   getStudents() {
-    return readDB().students;
+    return readDB().students.filter(s => s.status != 'deleted'); // Exclude deleted students
   },
 
   saveStudent(student) {
@@ -70,6 +70,19 @@ export const dbService = {
     }
     writeDB(db);
     return student;
+  },
+
+  editStudent(student) {
+    const db = readDB();
+    db.students = db.students.map(s => s.id === student.id ? student : s);
+    writeDB(db);
+  },
+
+  deleteStudent(studentId) {
+    const db = readDB();
+    // Mark student as inactive instead of deleting, to preserve historical class data
+    db.students = db.students.map(s => s.id === studentId ? { ...s, status: 'deleted' } : s);
+    writeDB(db);
   },
 
   // --- SCHEDULES (Recurring) ---
