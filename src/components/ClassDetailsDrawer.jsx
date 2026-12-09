@@ -146,7 +146,7 @@ export default function ClassDetailsDrawer({
                       )}
 
                       {/* Schedule Makeup */}
-                      {(computedStatus.startsWith('Pending_Teacher') || computedStatus.startsWith('Pending_Parent')) && (
+                      {(computedStatus.startsWith('Pending') || computedStatus.startsWith('Expired')) && (
                         <button
                           onClick={() => onScheduleMakeup(c)}
                           className="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded shadow transition cursor-pointer"
