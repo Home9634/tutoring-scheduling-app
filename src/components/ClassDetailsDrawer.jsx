@@ -184,7 +184,7 @@ export default function ClassDetailsDrawer({
                       )}
 
                       {/* Delete */}
-                      {!isMakeup && (c.status === 'Scheduled' || c.status === 'Completed') && (
+                      {(c.status === 'Scheduled' || c.status === 'Completed') && (
                         <button
                           onClick={() => {
                             if (confirm("Are you sure you want to permanently delete this class from the schedule?")) {
